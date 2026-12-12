@@ -80,6 +80,10 @@ public class MainActivity extends Activity {
   private ConnectivityManager.NetworkCallback networkCallback;
   private boolean colorReadPending = false;
   private int lastBarColor = Color.TRANSPARENT;
+  private boolean notificationPermissionAsked = false;
+  private String pendingNotificationTitle;
+  private String pendingNotificationBody;
+  private String pendingNotificationTag;
 
   private FrameLayout topBanner;
   private FrameLayout bottomBanner;
@@ -630,6 +634,33 @@ public class MainActivity extends Activity {
     @JavascriptInterface public boolean isAvailable() { return true; }
   }
 
+  /** Receives semantic in-app alerts from the loaded page and displays Android notifications. */
+  public class NotificationBridge {
+    @JavascriptInterface public void show(String title, String body, String sourceUrl) {
+      runOnUiThread(() -> postPageNotification(title, body, sourceUrl));
+    }
+  }
+
+  private void postPageNotification(String title, String body, String sourceUrl) {
+    if (body == null || body.trim().isEmpty() || !isInternal(sourceUrl)) return;
+    String content = body.trim();
+    if (content.length() > 4000) content = content.substring(0, 4000);
+    String safeTitle = title == null ? "" : title.trim();
+    if (safeTitle.length() > 160) safeTitle = safeTitle.substring(0, 160);
+    String tag = safeTitle + "|" + content;
+    if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) {
+      pendingNotificationTitle = safeTitle;
+      pendingNotificationBody = content;
+      pendingNotificationTag = tag;
+      if (!notificationPermissionAsked) {
+        notificationPermissionAsked = true;
+        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFICATIONS);
+      }
+      return;
+    }
+    AppNotifications.show(this, safeTitle, content, tag);
+  }
+
   // ---------- lifecycle ----------
   private SwipeRefreshLayout swipe;
   private View splashView;
@@ -640,6 +671,7 @@ public class MainActivity extends Activity {
   private static final int REQ_FILE = 41;
   private static final int REQ_MEDIA = 42;
   private static final int REQ_GEO = 43;
+  private static final int REQ_NOTIFICATIONS = 44;
 
   private void hideSystemBars() {
     if (!F.FULLSCREEN) return;
@@ -690,6 +722,13 @@ public class MainActivity extends Activity {
     } else if (code == REQ_GEO && pendingGeoCallback != null) {
       pendingGeoCallback.invoke(pendingGeoOrigin, ok, false);
       pendingGeoCallback = null;
+    } else if (code == REQ_NOTIFICATIONS) {
+      if (ok && pendingNotificationBody != null) {
+        AppNotifications.show(this, pendingNotificationTitle, pendingNotificationBody, pendingNotificationTag);
+      }
+      pendingNotificationTitle = null;
+      pendingNotificationBody = null;
+      pendingNotificationTag = null;
     }
   }
 
@@ -751,6 +790,7 @@ public class MainActivity extends Activity {
       ws.setDisplayZoomControls(false);
     }
     if (F.ADMOB) web.addJavascriptInterface(new AdBridge(), "SubliteAds");
+    web.addJavascriptInterface(new NotificationBridge(), "SubliteNotifications");
 
     if (F.DOWNLOADS) {
       web.setDownloadListener((url, userAgent, contentDisposition, mimeType, length) -> {
@@ -773,6 +813,13 @@ public class MainActivity extends Activity {
     }
 
     web.setWebChromeClient(new WebChromeClient() {
+      @Override
+      public boolean onJsAlert(WebView view, String url, String message, android.webkit.JsResult result) {
+        postPageNotification(view.getTitle(), message, url);
+        result.confirm();
+        return true;
+      }
+
       @Override
       public boolean onCreateWindow(WebView view, boolean dialog, boolean gesture, Message resultMsg) {
         WebView probe = new WebView(view.getContext());
@@ -880,6 +927,13 @@ public class MainActivity extends Activity {
             .append("SubliteAds.showBannerAt(b.content,p?p.content:'bottom');}")
             .append("window.dispatchEvent(new Event('sublite-ads-ready'));");
         }
+        js.append("if(window.SubliteNotifications&&!window.__subliteNotificationObserver){window.__subliteNotificationObserver=true;")
+          .append("var send=function(t,b){if(b&&String(b).trim())window.SubliteNotifications.show(t||document.title||'',String(b).trim(),location.href);};")
+          .append("var notifyNode=function(n){if(!n)return;if(n.nodeType!==1)n=n.parentElement;if(!n)return;var e=n.closest('[role=alert],[role=status],[aria-live=assertive],[aria-live=polite],[class*=toast i],[class*=notification i],[class*=snackbar i]');")
+          .append("if(e){var s=(e.innerText||e.textContent||'').trim();if(s&&s.length<4000)send(document.title,s);}};")
+          .append("var observer=new MutationObserver(function(ms){ms.forEach(function(m){notifyNode(m.target);m.addedNodes&&m.addedNodes.forEach(notifyNode);});});")
+          .append("observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true});")
+          .append("window.addEventListener('sublite-notification',function(e){var d=e.detail||{};send(d.title,d.body||d.message);});}");
         js.append("})()");
         view.evaluateJavascript(js.toString(), null);
         if (F.STATUS_BAR_AUTO && resumed) {
