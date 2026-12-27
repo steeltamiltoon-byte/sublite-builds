@@ -1,0 +1,30 @@
+{
+  "jobId": "e84e043a-1d96-4a4a-a670-c722865ca3b6",
+  "platform": "apk",
+  "name": "Yayya",
+  "packageId": "app.sublite.yayya",
+  "sourceType": "html",
+  "sourceValue": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n  <title>Coin Tin Can - AdMob Test Bridge</title>\n  <meta name=\"admob-app-id\" content=\"ca-app-pub-5532440522957376~3918579496\" />\n  <style>\n    body {\n      font-family: Arial, sans-serif;\n      background: #0b1220;\n      color: #f8fafc;\n      margin: 0;\n      padding: 20px;\n    }\n    .box {\n      max-width: 420px;\n      margin: 0 auto;\n      background: #162033;\n      border-radius: 14px;\n      padding: 18px;\n    }\n    .id {\n      font-size: 12px;\n      color: #93c5fd;\n      word-break: break-all;\n      margin-bottom: 12px;\n    }\n    button {\n      width: 100%;\n      padding: 12px;\n      margin-top: 10px;\n      border: 0;\n      border-radius: 10px;\n      font-weight: 700;\n      cursor: pointer;\n      background: #22c55e;\n      color: #052e16;\n    }\n    #status {\n      margin-top: 14px;\n      padding: 12px;\n      border-radius: 10px;\n      background: #0b1220;\n      font-size: 13px;\n      color: #fde047;\n      white-space: pre-wrap;\n    }\n  </style>\n</head>\n<body>\n  <div class=\"box\">\n    <h2>Coin Tin Can Ad Test</h2>\n    <div class=\"id\">App ID: ca-app-pub-5532440522957376~3918579496</div>\n\n    <button onclick=\"checkBridge('banner')\">Test Banner Bridge</button>\n    <button onclick=\"checkBridge('interstitial')\">Test Interstitial Bridge</button>\n    <button onclick=\"checkBridge('rewarded')\">Test Rewarded Bridge</button>\n\n    <div id=\"status\">Ready.</div>\n  </div>\n\n  <script>\n    const APP_ID = \"ca-app-pub-5532440522957376~3918579496\";\n    const TEST_IDS = {\n      banner: \"ca-app-pub-3940256099942544/6300978111\",\n      interstitial: \"ca-app-pub-3940256099942544/1033173712\",\n      rewarded: \"ca-app-pub-3940256099942544/5224354917\"\n    };\n\n    function logStatus(msg) {\n      document.getElementById(\"status\").textContent = msg;\n    }\n\n    function checkBridge(type) {\n      const payload = JSON.stringify({\n        appId: APP_ID,\n        adType: type,\n        testUnitId: TEST_IDS[type]\n      });\n\n      if (window.AndroidBridge && typeof window.AndroidBridge.showAd === \"function\") {\n        window.AndroidBridge.showAd(payload);\n        logStatus(\"Sent to AndroidBridge: \" + payload);\n      } else if (window.SubliteBridge && typeof window.SubliteBridge.showAd === \"function\") {\n        window.SubliteBridge.showAd(payload);\n        logStatus(\"Sent to SubliteBridge: \" + payload);\n      } else {\n        logStatus(\n          \"No native AdMob bridge found in this WebView.\\n\" +\n          \"Plain HTML cannot render AdMob SDK alone.\\n\" +\n          \"Test Unit ID: \" + TEST_IDS[type]\n        );\n      }\n    }\n\n    window.onAdMobEvent = function (eventName, detail) {\n      logStatus(\"Event: \" + eventName + \"\\nDetail: \" + (detail || \"\"));\n    };\n  </script>\n</body>\n</html>",
+  "icon": null,
+  "features": {
+    "externalLinks": true,
+    "noTextSelect": false,
+    "noVibration": true,
+    "statusBarAuto": true,
+    "privateDnsBlock": true,
+    "admob": true,
+    "backNavigation": true,
+    "pullToRefresh": false,
+    "splashScreen": false,
+    "offlinePage": false,
+    "fileUpload": false,
+    "cameraMic": false,
+    "location": false,
+    "downloads": false,
+    "keepAwake": false,
+    "fullscreen": false,
+    "portraitLock": false,
+    "noZoom": false,
+    "exitConfirm": false
+  }
+}
